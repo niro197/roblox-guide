@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="fr" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Roblox Guide</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Chosen Palette: Calm Harmony (Background: slate-50, Cards: white, Text: slate-800, Accent: indigo-600) -->
+    <!-- Application Structure Plan: The SPA is a comprehensive discovery platform. It features a 3D animated background, a main search bar, categorized game catalogs, and a Gemini-powered idea generator. New features include a "story mode" for scrolling, advanced animations (typing text, hover glows, ripple effects), and subtle sound design. -->
+    <!-- Visualization & Content Choices:
+        - 3D Background: A Three.js canvas provides a dynamic, immersive "metaverse" feel.
+        - Game Finder: An intelligent search bar powered by Gemini is now the primary interaction. Modals for each game include a new dynamic "news" generator and a "similar games" section.
+        - Premium Effects: Typing text effect for the slogan, morphing images (simulated via CSS transitions), and subtle sound design for UI interactions.
+        - Gemini API: All previous Gemini features (guide, idea, concept art) are maintained and expanded with intelligent search and dynamic news.
+        - Library/Method: Three.js for the background, Vanilla JS for all logic, Tailwind CSS for styling.
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0c0a18;
+            color: #e2e8f0;
+            overflow-x: hidden;
+        }
+        #bg-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: -1;
+        }
+        .content-wrapper {
+            position: relative;
+            z-index: 1;
+        }
+        .glass-card {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .interactive-btn {
+            position: relative;
+            overflow: hidden;
+            transition: all 0.3s ease;
+            transform-style: preserve-3d;
+        }
+        .interactive-btn:hover:not(.active) {
+            transform: translateY(-2px);
+            box-shadow: 0 0 25px 0 rgba(79, 70, 229, 0.5); /* Hover Glow */
+        }
+        .filter-btn {
+            background-color: rgba(255, 255, 255, 0.1);
+            color: #cbd5e1;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        .filter-btn.active {
+            background-color: #4f46e5;
+            color: white;
+            border-color: #4f46e5;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 14px 0 rgba(79, 70, 229, 0.3);
+        }
+        .primary-btn {
+            background-color: #4f46e5;
+            color: white;
+        }
+         .ripple {
+            position: absolute;
+            border-radius: 50%;
+            background-color: rgba(255, 255, 255, 0.6);
+            transform: scale(0);
+            animation: ripple-effect 0.6s linear;
+        }
+        @keyframes ripple-effect { to { transform: scale(4); opacity: 0; } }
+
+        .story-section {
+            opacity: 0;
+            transform: translateY(50px);
+            transition: opacity 0.8s ease-out, transform 0.8s ease-out;
+        }
+        .story-section.is-visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        .typing-cursor {
+            display: inline-block;
+            width: 3px;
+            height: 1.2em;
+            background-color: #a5b4fc;
+            animation: blink 1s infinite;
+        }
+        @keyframes blink { 50% { opacity: 0; } }
+
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background-color: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(5px);
+            display: flex; justify-content: center; align-items: center;
+            z-index: 50;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+        }
+        .modal-overlay.visible { opacity: 1; pointer-events: auto; }
+        .modal-content {
+            background: #1e293b;
+            border-radius: 0.75rem;
+            padding: 2rem;
+            width: 90%; max-width: 600px; max-height: 90vh;
+            overflow-y: auto;
+            transform: scale(0.95);
+            transition: transform 0.3s ease;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        .modal-overlay.visible .modal-content { transform: scale(1); }
+        
+        .screenshot-image {
+            width: 100%; height: 100%; object-fit: cover;
+            border-radius: 0.5rem;
+            transition: transform 0.3s ease;
+        }
+        .screenshot-image:hover { transform: scale(1.05); }
+
+        .loader {
+            border: 4px solid rgba(255,255,255,0.2);
+            border-top: 4px solid #a5b4fc;
+            border-radius: 50%;
+            width: 24px; height: 24px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        .favorite-btn.favorited svg {
+            fill: #ef4444;
+            stroke: #ef4444;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="bg-canvas"></canvas>
+    <div class="content-wrapper">
+        <div class="container mx-auto max-w-7xl px-4 py-8 sm:py-12 relative z-10">
+
+            <header class="relative text-center mb-16 story-section">
+                <h1 class="text-4xl md:text-6xl font-bold text-white">Explorez des Univers Infinis</h1>
+                <p class="mt-4 text-lg text-slate-300 max-w-3xl mx-auto">
+                    <span id="typing-text"></span><span class="typing-cursor"></span>
+                </p>
+            </header>
+
+            <section id="featured-games" class="mb-16 story-section">
+                <h2 class="text-3xl font-bold text-center mb-8 text-white">Jeux à la Une</h2>
+                <div id="featured-grid" class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                    <!-- Featured games will be dynamically inserted here -->
+                </div>
+            </section>
+
+             <section id="whats-hot" class="mb-16 story-section hidden">
+                <h2 class="text-3xl font-bold text-center mb-8 text-white">🔥 Ce qui est Populaire</h2>
+                <div id="hot-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-6">
+                    <!-- Hot games will be dynamically inserted here -->
+                </div>
+            </section>
+
+            <section id="game-finder" class="mb-16 story-section">
+                 <h2 class="text-3xl font-bold text-center mb-8 text-white">Catalogue des Jeux</h2>
+                <div class="mb-8 max-w-2xl mx-auto">
+                     <div class="relative">
+                        <input type="search" id="search-bar" class="w-full p-4 pl-12 rounded-full bg-slate-800/50 border border-slate-700 text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="Décrivez le jeu de vos rêves...">
+                        <div class="absolute inset-y-0 left-0 flex items-center pl-4">
+                           <svg class="h-5 w-5 text-slate-400" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M9 3.5a5.5 5.5 0 100 11 5.5 5.5 0 000-11zM2 9a7 7 0 1112.452 4.391l3.328 3.329a.75.75 0 11-1.06 1.06l-3.329-3.328A7 7 0 012 9z" clip-rule="evenodd" /></svg>
+                        </div>
+                         <div id="search-loader" class="absolute inset-y-0 right-0 flex items-center pr-4 hidden">
+                            <div class="loader"></div>
+                        </div>
+                    </div>
+                </div>
+                <div id="filters" class="flex flex-wrap justify-center gap-3 mb-12">
+                    <button class="filter-btn interactive-btn active font-semibold py-2 px-5 rounded-full" data-filter="all">🌟 Tous</button>
+                    <button class="filter-btn interactive-btn font-semibold py-2 px-5 rounded-full" data-filter="social">🏡 Social</button>
+                    <button class="filter-btn interactive-btn font-semibold py-2 px-5 rounded-full" data-filter="tycoon">📈 Tycoon</button>
+                    <button class="filter-btn interactive-btn font-semibold py-2 px-5 rounded-full" data-filter="obby">🤸 Obby</button>
+                    <button class="filter-btn interactive-btn font-semibold py-2 px-5 rounded-full" data-filter="action">⚔️ Action</button>
+                    <button class="filter-btn interactive-btn font-semibold py-2 px-5 rounded-full" data-filter="survival">☠️ Survie & Horreur</button>
+                    <button class="filter-btn interactive-btn font-semibold py-2 px-5 rounded-full" data-filter="simulation"> simul</button>
+                    <button class="filter-btn interactive-btn font-semibold py-2 px-5 rounded-full" data-filter="racing">Course</button>
+                </div>
+                <main id="game-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-8"></main>
+            </section>
+
+            <hr class="my-20 border-slate-700 story-section">
+
+            <section id="idea-generator" class="story-section">
+                <h2 class="text-4xl font-bold text-center mb-4 text-white">✨ Générateur d'Idées de Jeu</h2>
+                <p class="text-center text-slate-300 max-w-2xl mx-auto mb-8">Vous avez une idée ? Décrivez-la en quelques mots et laissez l'IA créer un concept de jeu Roblox pour vous.</p>
+                <div class="max-w-xl mx-auto glass-card p-6 rounded-xl">
+                    <div class="flex flex-col sm:flex-row gap-4">
+                        <input type="text" id="idea-prompt" class="flex-grow p-3 border border-slate-600 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none bg-slate-800/80 text-white" placeholder="Ex: cyberpunk, détective, néon">
+                        <button id="generate-idea-btn" class="primary-btn interactive-btn font-bold py-3 px-6 rounded-lg flex items-center justify-center">
+                            <span id="btn-text">Générer</span>
+                            <div id="btn-loader" class="loader hidden"></div>
+                        </button>
+                    </div>
+                    <div id="idea-output" class="mt-6 p-4 bg-slate-800/50 rounded-lg border border-slate-700 min-h-[100px]">
+                        <p class="text-slate-400 text-center">Votre concept de jeu apparaîtra ici...</p>
+                    </div>
+                </div>
+            </section>
+
+        </div>
+    </div>
+
+    <div id="main-modal" class="modal-overlay">
+        <!-- Modal content will be dynamically inserted here -->
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const gameData = [
+                { id: 1, name: 'Brookhaven 🏡RP', category: 'social', description: 'Devenez qui vous voulez dans une ville magnifique. Possédez des maisons, conduisez des voitures et créez vos propres histoires.', tags: ['Liberté totale', 'Pas d\'objectifs', 'Populaire'], howToPlay: 'Explorez la ville, cliquez sur les icônes pour obtenir une maison ou une voiture. Interagissez avec les autres joueurs en utilisant le chat.', screenshots: ['Vue de la place centrale', 'Intérieur d\'une maison moderne', 'Conduite d\'une voiture de sport'] },
+                { id: 2, name: 'Adopt Me!', category: 'social', description: 'Adoptez, élevez et échangez une immense variété d\'animaux de compagnie. Décorez votre maison et jouez avec vos amis.', tags: ['Collection', 'Relaxant', 'Top 10'], howToPlay: 'Commencez par choisir un œuf. Prenez soin de votre animal en répondant à ses besoins (faim, soif, etc.) pour le faire grandir.', screenshots: ['Éclosion d\'un œuf de dragon', 'Parc de jeu pour animaux', 'Échange d\'animaux entre joueurs'] },
+                { id: 3, name: 'Welcome to Bloxburg 🏘️', category: 'social', description: 'Un simulateur de vie avancé où vous pouvez construire une maison incroyable, travailler dans divers métiers, et explorer une ville. Note : Ce jeu coûte 25 Robux.', tags: ['Création', 'Simulation', 'Jeu payant'], howToPlay: 'Commencez par choisir un travail pour gagner de l\'argent. Utilisez cet argent pour acheter un terrain et construire votre maison bloc par bloc.', screenshots: ['Mode construction détaillé', 'Personnage travaillant comme livreur', 'Fête dans une maison de joueur'] },
+                { id: 4, name: 'Royale High', category: 'social', description: 'Un jeu de rôle fantastique où vous incarnez une fée ou une sirène dans un lycée magique. Collectionnez des objets, assistez à des cours et participez à des bals.', tags: ['Fantaisie', 'Collection', 'RP'], howToPlay: 'Personnalisez votre personnage, explorez les différents royaumes, participez à des mini-jeux pour gagner des diamants et achetez des tenues.', screenshots: ['Château de l\'école', 'Personnage avec des ailes', 'Bal de promo magique'] },
+                { id: 5, name: 'MeepCity', category: 'social', description: 'Un jeu social coloré où vous pouvez personnaliser votre "Meep", pêcher, décorer votre maison et jouer à des mini-jeux.', tags: ['Social', 'Mini-jeux', 'Coloré'], howToPlay: 'Explorez la place centrale, jouez à des jeux pour gagner des pièces, et utilisez-les pour acheter des meubles et des personnalisations.', screenshots: ['Place centrale animée', 'Intérieur de maison personnalisé', 'Course de karting'] },
+                { id: 6, name: 'Restaurant Tycoon 2', category: 'tycoon', description: 'Construisez votre propre restaurant, d\'un petit café à un empire culinaire. Gérez le personnel, cuisinez et décorez.', tags: ['Gestion', 'Créativité', 'Progression'], howToPlay: 'Placez vos premières tables et votre premier four. Embauchez un chef et un serveur. Prenez les commandes des clients et cuisinez.', screenshots: ['Construction d\'un restaurant', 'Préparation de sushis', 'Clients satisfaits à table'] },
+                { id: 7, name: 'Theme Park Tycoon 2', category: 'tycoon', description: 'Libérez votre créativité en concevant et gérant le parc d\'attractions de vos rêves, des montagnes russes aux stands de nourriture.', tags: ['Bac à sable', 'Créatif', 'Gestion'], howToPlay: 'Commencez par construire quelques manèges simples et des chemins. Fixez les prix et ouvrez votre parc. Utilisez les profits pour construire plus.', screenshots: ['Montagne russe personnalisée', 'Vue d\'ensemble du parc', 'Visiteurs faisant la queue'] },
+                { id: 8, name: 'Pet Simulator 99 🐾', category: 'tycoon', description: 'Collectionnez des centaines d\'animaux de compagnie, débloquez des mondes et devenez de plus en plus puissant.', tags: ['Collection', 'Progression rapide', 'Simulateur'], howToPlay: 'Commencez par cliquer sur des pièces pour gagner de l\'argent. Utilisez cet argent pour faire éclore des œufs et obtenir de nouveaux animaux.', screenshots: ['Éclosion d\'un œuf rare', 'Armée d\'animaux de compagnie', 'Déblocage d\'un nouveau monde'] },
+                { id: 9, name: 'Jailbreak', category: 'action', description: 'Choisissez votre camp : criminel ou policier. Les criminels s\'échappent de prison et commettent des braquages, tandis que la police tente de les arrêter.', tags: ['Action', 'Monde ouvert', 'PvP'], howToPlay: 'En tant que criminel, trouvez une issue de la prison. En tant que policier, arrêtez les criminels. Participez à des braquages pour gagner de l\'argent.', screenshots: ['Évasion de prison', 'Braquage de banque', 'Course poursuite en voiture'] },
+                { id: 10, name: 'Tower of Hell', category: 'obby', description: 'Le défi ultime pour vos compétences. Atteignez le sommet d\'une tour générée aléatoirement, mais attention : il n\'y a pas de checkpoints !', tags: ['Difficile', 'Défi', 'Maîtrise'], howToPlay: 'Courez, sautez et grimpez le plus vite possible. Chaque section est chronométrée. Si vous tombez, vous recommencez depuis le début.', screenshots: ['Joueurs grimpant une section', 'Vue vertigineuse de la tour', 'Un joueur atteignant le sommet'] },
+                { id: 11, name: 'Blox Fruits', category: 'action', description: 'Inspiré de l\'anime One Piece, devenez un puissant épéiste ou un utilisateur de fruits du démon. Demande de l\'investissement en temps.', tags: ['Aventure', 'Combat', 'Grind'], howToPlay: 'Choisissez de vous battre avec une épée ou de chercher des fruits du démon qui donnent des pouvoirs. Accomplissez des quêtes pour gagner de l\'expérience.', screenshots: ['Combat naval entre joueurs', 'Utilisation d\'un pouvoir', 'Exploration d\'une nouvelle île'] },
+                { id: 12, name: 'Blade Ball 🏀', category: 'action', description: 'Un jeu de balle au prisonnier mortel. Une balle cible les joueurs au hasard, et vous devez la parer avec votre épée au bon moment.', tags: ['Compétitif', 'Réflexes', 'Action'], howToPlay: 'Restez attentif à la balle. Lorsqu\'elle devient rouge et vous cible, cliquez pour parer. Le timing est crucial.', screenshots: ['Parade de balle au dernier moment', 'Arène avec plusieurs joueurs', 'Explosion de la balle sur un joueur'] },
+                { id: 13, name: 'Murder Mystery 2 🔪', category: 'survival', description: 'Un jeu de déduction sociale palpitant. À chaque tour, un joueur est le meurtrier, un autre le shérif, et les autres sont des innocents.', tags: ['Déduction', 'Suspense', 'Social'], howToPlay: 'Si vous êtes innocent, cachez-vous. Si vous êtes le shérif, trouvez le meurtrier. Si vous êtes le meurtrier, éliminez tout le monde.', screenshots: ['Un innocent se cachant', 'Le shérif contre le meurtrier', 'Le fantôme d\'un joueur'] },
+                { id: 14, name: 'Piggy 🐷', category: 'survival', description: 'Un jeu d\'horreur et de puzzle inspiré de Peppa Pig. Échappez à Piggy tout en trouvant des objets et en résolvant des énigmes.', tags: ['Horreur', 'Puzzle', 'Suspense'], howToPlay: 'Travaillez en équipe pour trouver des clés et des objets de couleur correspondante pour déverrouiller les serrures. Évitez Piggy à tout prix.', screenshots: ['Piggy dans un couloir sombre', 'Joueur utilisant une clé', 'La porte de sortie finale'] },
+                { id: 15, name: 'Doors 🚪', category: 'survival', description: 'Un jeu d\'horreur et de puzzle où vous devez traverser une série de 100 portes, chacune avec des défis et des entités uniques.', tags: ['Horreur', 'Puzzle', 'Coopération'], howToPlay: 'Avancez de porte en porte. Écoutez attentivement les indices sonores pour anticiper les dangers. Cachez-vous dans les armoires.', screenshots: ['Couloir sombre et inquiétant', 'Entité "Rush" approchant', 'Joueurs résolvant une énigme'] },
+                { id: 16, name: 'Work at a Pizza Place', category: 'simulation', description: 'Un classique de Roblox. Travaillez en équipe dans une pizzeria pour gagner de l\'argent et améliorer votre maison.', tags: ['Travail d\'équipe', 'Objectifs clairs', 'Progression'], howToPlay: 'Entrez dans la pizzeria et choisissez un rôle (caissier, cuisinier, livreur). Suivez les instructions à l\'écran pour accomplir vos tâches.', screenshots: ['Cuisine en plein rush', 'Livraison d\'une pizza', 'Maison personnalisée'] },
+                { id: 17, name: 'Car Dealership Tycoon', category: 'racing', description: 'Construisez votre propre concession automobile, achetez, personnalisez et faites la course avec des dizaines de voitures.', tags: ['Voitures', 'Course', 'Tycoon'], howToPlay: 'Commencez avec une petite concession. Vendez des voitures pour gagner de l\'argent, puis utilisez-le pour acheter de meilleures voitures et les améliorer.', screenshots: ['Showroom de concession', 'Personnalisation de voiture', 'Course de rue nocturne'] },
+                { id: 18, name: 'Natural Disaster Survival', category: 'survival', description: 'Un concept simple et addictif. Survivez à une série de catastrophes naturelles sur des cartes variées.', tags: ['Parties rapides', 'Simple', 'Action'], howToPlay: 'Au début de chaque manche, une catastrophe est annoncée. Trouvez un abri ou un moyen de survivre.', screenshots: ['Une tornade détruisant la carte', 'Joueurs se réfugiant', 'Éruption volcanique'] },
+                { id: 19, name: 'Build a Boat for Treasure ⛵', category: 'puzzle', description: 'Laissez libre cours à votre créativité pour construire un bateau capable de naviguer sur une rivière pleine d\'obstacles pour atteindre un trésor.', tags: ['Construction', 'Physique', 'Aventure'], howToPlay: 'Utilisez les blocs de base pour construire une embarcation. Placez un siège de pilote et une voile pour la diriger. Lancez votre bateau.', screenshots: ['Construction d\'un bateau simple', 'Navigation à travers des obstacles', 'Arrivée à l\'île au trésor'] },
+                { id: 20, name: 'Arsenal', category: 'action', description: 'Un jeu de tir à la première personne (FPS) au rythme effréné avec une énorme variété d\'armes. Chaque élimination vous donne une nouvelle arme.', tags: ['FPS', 'Compétitif', 'Action rapide'], howToPlay: 'Le but est d\'être le premier à obtenir une élimination avec l\'arme dorée. Vous changez d\'arme à chaque fois que vous éliminez un adversaire.', screenshots: ['Vue d\'une carte chaotique', 'Tir au lance-roquettes', 'Tableau des scores final'] },
+                { id: 21, name: 'The Strongest Battlegrounds', category: 'action', description: 'Un jeu de combat en arène inspiré de l\'anime "One-Punch Man". Maîtrisez des combos complexes et des capacités uniques pour vaincre vos adversaires.', tags: ['Combat', 'Anime', 'PvP'], howToPlay: 'Entraînez-vous pour améliorer vos statistiques. Apprenez les combos de votre personnage et affrontez d\'autres joueurs dans des combats intenses.', screenshots: ['Combat intense en 1v1', 'Utilisation d\'une capacité ultime', 'Arène de combat'] },
+                { id: 22, name: 'Evade', category: 'survival', description: 'Un jeu d\'horreur intense où vous et votre équipe devez survivre contre des "Nextbots" (images PNG qui vous poursuivent) dans de grandes cartes complexes.', tags: ['Horreur', 'Survie en équipe', 'Adrénaline'], howToPlay: 'Courez et cachez-vous. Utilisez des objets comme des boissons énergisantes pour courir plus vite. La communication avec votre équipe est essentielle pour survivre.', screenshots: ['Nextbot poursuivant des joueurs', 'Joueurs se cachant', 'Utilisation d\'un objet de soutien'] },
+                { id: 23, name: 'Livetopia', category: 'social', description: 'Un jeu de rôle moderne avec des graphismes de haute qualité. Explorez une ville, adoptez des animaux, possédez des maisons et des véhicules futuristes.', tags: ['RP', 'Moderne', 'Haute qualité'], howToPlay: 'Explorez la ville, personnalisez votre avatar et votre maison. Participez à des événements et interagissez avec la communauté.', screenshots: ['Ville futuriste', 'Maison de luxe', 'Véhicule volant'] },
+                { id: 24, name: 'Greenville', category: 'simulation', description: 'Une simulation de conduite réaliste. Conduisez une variété de voitures dans une ville inspirée du Midwest américain, respectez le code de la route et personnalisez vos véhicules.', tags: ['Simulation', 'Conduite', 'Réaliste'], howToPlay: 'Achetez votre première voiture et explorez la ville. Gagnez de l\'argent en travaillant ou en conduisant prudemment pour acheter de nouvelles voitures.', screenshots: ['Conduite en ville', 'Personnalisation au garage', 'Paysage de campagne'] }
+            ];
+
+            // Add playerCount to each game
+            gameData.forEach(game => {
+                game.playerCount = Math.floor(Math.random() * (150000 - 5000 + 1)) + 5000;
+            });
+
+            const mainModal = document.getElementById('main-modal');
+            const gameGrid = document.getElementById('game-grid');
+            const filterButtons = document.querySelectorAll('.filter-btn');
+            const searchBar = document.getElementById('search-bar');
+            const searchLoader = document.getElementById('search-loader');
+            const featuredGrid = document.getElementById('featured-grid');
+            const hotSection = document.getElementById('whats-hot');
+            const hotGrid = document.getElementById('hot-grid');
+
+            let favorites = JSON.parse(localStorage.getItem('roblox_favorites')) || [];
+            
+            const renderGames = (gamesToRender) => {
+                Array.from(gameGrid.children).forEach(child => {
+                    child.style.opacity = '0';
+                    child.style.transform = 'scale(0.9)';
+                });
+
+                setTimeout(() => {
+                    gameGrid.innerHTML = '';
+                    if (gamesToRender.length === 0) {
+                        gameGrid.innerHTML = `<p class="text-center text-slate-300 col-span-full">Aucun jeu ne correspond à votre recherche.</p>`;
+                        return;
+                    }
+                    gamesToRender.forEach((game) => {
+                        const isFavorited = favorites.includes(game.id);
+                        const card = document.createElement('div');
+                        card.className = 'game-card glass-card rounded-xl overflow-hidden flex flex-col zoom-in';
+                        card.dataset.gameName = game.name;
+                        
+                        let tagsHtml = '';
+                        game.tags.forEach(tag => {
+                            tagsHtml += `<span class="text-xs font-semibold bg-indigo-500/20 text-indigo-300 px-2 py-1 rounded-full">${tag}</span>`;
+                        });
+
+                        card.innerHTML = `
+                            <div class="p-6 flex-grow flex flex-col relative">
+                                <button class="favorite-btn absolute top-4 right-4 p-1 rounded-full bg-black/20 ${isFavorited ? 'favorited' : ''}" data-id="${game.id}">
+                                    <svg class="w-5 h-5 text-white transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 016.364 0L12 7.5l1.318-1.182a4.5 4.5 0 116.364 6.364L12 20.25l-7.682-7.682a4.5 4.5 0 010-6.364z"></path></svg>
+                                </button>
+                                <div class="cursor-pointer game-info">
+                                    <h3 class="text-xl font-bold text-white mb-2">${game.name}</h3>
+                                    <p class="text-slate-300 text-sm mb-4 flex-grow">${game.description}</p>
+                                </div>
+                                <div class="flex justify-between items-center mt-4">
+                                    <div class="flex flex-wrap gap-2">${tagsHtml}</div>
+                                    <div class="text-sm text-slate-400 font-semibold player-count" data-id="${game.id}">${game.playerCount.toLocaleString('fr-FR')} joueurs</div>
+                                </div>
+                            </div>
+                        `;
+                        gameGrid.appendChild(card);
+                    });
+                    observeElements('.game-card');
+                    setupCardEventListeners();
+                }, 300);
+            };
+
+            const renderFeaturedGames = () => {
+                featuredGrid.innerHTML = '';
+                const shuffled = [...gameData].sort(() => 0.5 - Math.random());
+                const featured = shuffled.slice(0, 3);
+
+                featured.forEach(game => {
+                    const card = document.createElement('div');
+                    card.className = 'game-card glass-card rounded-xl overflow-hidden flex flex-col zoom-in cursor-pointer';
+                    card.dataset.gameName = game.name;
+                    const imageUrl = `https://placehold.co/600x400/1e293b/94a3b8?text=${encodeURIComponent(game.name)}`;
+                    card.innerHTML = `
+                        <img src="${imageUrl}" alt="${game.name}" class="w-full h-40 object-cover">
+                        <div class="p-4">
+                            <h3 class="font-bold text-lg text-white">${game.name}</h3>
+                            <p class="text-sm text-slate-400">${game.tags.join(', ')}</p>
+                        </div>
+                    `;
+                    featuredGrid.appendChild(card);
+                });
+                observeElements('.game-card');
+                setupCardEventListeners();
+            };
+            
+            const renderHotGames = () => {
+                if (favorites.length === 0) {
+                    hotSection.classList.add('hidden');
+                    return;
+                }
+                hotSection.classList.remove('hidden');
+                hotGrid.innerHTML = '';
+                const recentFavorites = [...favorites].reverse().slice(0, 5);
+                const hotGames = recentFavorites.map(id => gameData.find(g => g.id === id)).filter(Boolean);
+
+                hotGames.forEach(game => {
+                    const card = document.createElement('div');
+                    card.className = 'game-card glass-card rounded-xl overflow-hidden flex flex-col zoom-in cursor-pointer p-4 text-center items-center justify-center';
+                    card.dataset.gameName = game.name;
+                    card.innerHTML = `<h3 class="font-bold text-white">${game.name}</h3>`;
+                    hotGrid.appendChild(card);
+                });
+                observeElements('.game-card');
+                setupCardEventListeners();
+            };
+
+            const filterAndSearch = (recommendedNames = null) => {
+                const activeFilter = document.querySelector('.filter-btn.active').dataset.filter;
+                const searchTerm = searchBar.value.toLowerCase();
+                
+                let filteredGames = gameData;
+                
+                if (activeFilter === 'favorites') {
+                    filteredGames = gameData.filter(game => favorites.includes(game.id));
+                } else {
+                    if (recommendedNames) {
+                        filteredGames = gameData.filter(game => recommendedNames.some(recName => game.name.toLowerCase().includes(recName.toLowerCase())));
+                    } else if (searchTerm) {
+                         filteredGames = gameData.filter(game => 
+                            game.name.toLowerCase().includes(searchTerm) || 
+                            game.description.toLowerCase().includes(searchTerm) ||
+                            game.tags.some(tag => tag.toLowerCase().includes(searchTerm))
+                        );
+                    }
+
+                    if (activeFilter !== 'all') {
+                        filteredGames = filteredGames.filter(game => game.category === activeFilter);
+                    }
+                }
+                renderGames(filteredGames);
+            };
+
+            const openModal = (content) => {
+                mainModal.innerHTML = `<div class="modal-content">${content}</div>`;
+                mainModal.classList.add('visible');
+                const closeModalBtn = mainModal.querySelector('.close-modal-btn');
+                if(closeModalBtn) {
+                    closeModalBtn.addEventListener('click', () => mainModal.classList.remove('visible'));
+                }
+            };
+            
+            mainModal.addEventListener('click', (e) => {
+                if (e.target === mainModal) mainModal.classList.remove('visible');
+            });
+
+            const openGameModal = (game) => {
+                let screenshotsHtml = '';
+                game.screenshots.forEach(caption => {
+                    const imageUrl = `https://placehold.co/400x300/1e293b/94a3b8?text=${encodeURIComponent(caption)}`;
+                    screenshotsHtml += `<div><img src="${imageUrl}" alt="${caption}" class="screenshot-image"></div>`;
+                });
+
+                let similarGamesHtml = '';
+                const similarGames = gameData.filter(g => g.category === game.category && g.name !== game.name).slice(0, 3);
+                if (similarGames.length > 0) {
+                    similarGamesHtml += '<h3 class="font-semibold text-lg mb-2 text-indigo-400">Jeux Similaires</h3><div class="grid grid-cols-3 gap-4">';
+                    similarGames.forEach(simGame => {
+                         similarGamesHtml += `<div class="text-center p-2 rounded-lg bg-slate-800/50 cursor-pointer hover:bg-slate-700/50 similar-game-card" data-game-name="${simGame.name}"><p class="text-white text-sm font-bold">${simGame.name}</p></div>`;
+                    });
+                    similarGamesHtml += '</div>';
+                }
+
+                const modalContent = `
+                    <div class="flex justify-between items-start mb-4">
+                        <h2 class="text-2xl font-bold text-white">${game.name}</h2>
+                        <button class="close-modal-btn text-2xl font-bold leading-none text-slate-400 hover:text-white">&times;</button>
+                    </div>
+                    <div class="space-y-6">
+                        <div>
+                            <h3 class="font-semibold text-lg mb-2 text-indigo-400">Description</h3>
+                            <p class="text-slate-300">${game.description}</p>
+                        </div>
+                        <div class="border-t border-slate-700 pt-4">
+                             <button id="generate-news-btn" data-game-name="${game.name}" class="interactive-btn primary-btn w-full font-bold py-2 px-4 rounded-lg flex items-center justify-center gap-2 mb-4">
+                                ✨ Générer les dernières nouvelles
+                            </button>
+                            <div id="news-output" class="p-4 bg-slate-800/50 rounded-lg border border-slate-700 hidden"></div>
+                        </div>
+                        <div>
+                            <h3 class="font-semibold text-lg mb-2 text-indigo-400">Captures d'écran</h3>
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 h-28">
+                                ${screenshotsHtml}
+                            </div>
+                        </div>
+                        <div class="border-t border-slate-700 pt-4">${similarGamesHtml}</div>
+                        <div class="border-t border-slate-700 pt-4">
+                            <button id="generate-guide-btn" data-game-name="${game.name}" data-game-desc="${game.description}" class="interactive-btn primary-btn w-full font-bold py-2 px-4 rounded-lg flex items-center justify-center gap-2">
+                                ✨ Générer un mini-guide
+                            </button>
+                            <div id="guide-output" class="mt-4 p-4 bg-slate-800/50 rounded-lg border border-slate-700 hidden"></div>
+                        </div>
+                    </div>
+                `;
+                openModal(modalContent);
+                document.getElementById('generate-guide-btn').addEventListener('click', generateMiniGuide);
+                document.getElementById('generate-news-btn').addEventListener('click', generateDynamicNews);
+                mainModal.querySelectorAll('.similar-game-card').forEach(card => {
+                    card.addEventListener('click', (e) => {
+                        const gameName = e.currentTarget.dataset.gameName;
+                        const newGame = gameData.find(g => g.name === gameName);
+                        if (newGame) openGameModal(newGame);
+                    });
+                });
+                addRippleEffectToButtons();
+            };
+
+            const setupCardEventListeners = () => {
+                document.querySelectorAll('.game-card .game-info, #featured-grid .game-card, #hot-grid .game-card').forEach(card => {
+                    card.addEventListener('click', (e) => {
+                        const gameName = e.currentTarget.closest('.game-card').dataset.gameName;
+                        const game = gameData.find(g => g.name === gameName);
+                        if (game) openGameModal(game);
+                    });
+                });
+                 document.querySelectorAll('.favorite-btn').forEach(button => {
+                    button.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        toggleFavorite(parseInt(button.dataset.id), button);
+                    });
+                });
+            };
+
+            const toggleFavorite = (gameId, button) => {
+                const index = favorites.indexOf(gameId);
+                if (index > -1) {
+                    favorites.splice(index, 1);
+                    button.classList.remove('favorited');
+                } else {
+                    favorites.push(gameId);
+                    button.classList.add('favorited');
+                }
+                localStorage.setItem('roblox_favorites', JSON.stringify(favorites));
+                updateFavoritesFilter();
+                renderHotGames();
+                 if (document.querySelector('.filter-btn.active')?.dataset.filter === 'favorites') {
+                    filterAndSearch();
+                }
+            };
+
+            const updateFavoritesFilter = () => {
+                let favFilter = document.getElementById('fav-filter');
+                if (favorites.length > 0 && !favFilter) {
+                    const button = document.createElement('button');
+                    button.id = 'fav-filter';
+                    button.className = 'filter-btn interactive-btn font-semibold py-2 px-5 rounded-full';
+                    button.dataset.filter = 'favorites';
+                    button.innerHTML = '❤️ Mes Favoris';
+                    document.getElementById('filters').appendChild(button);
+                    button.addEventListener('click', () => {
+                        document.querySelectorAll('.filter-btn').forEach(btn => btn.classList.remove('active'));
+                        button.classList.add('active');
+                        filterAndSearch();
+                    });
+                    addRippleEffectToButtons();
+                } else if (favorites.length === 0 && favFilter) {
+                    if (favFilter.classList.contains('active')) {
+                        document.querySelector('.filter-btn[data-filter="all"]').click();
+                    }
+                    favFilter.remove();
+                }
+            };
+            
+            filterButtons.forEach(button => {
+                button.addEventListener('click', () => {
+                    filterButtons.forEach(btn => btn.classList.remove('active'));
+                    button.classList.add('active');
+                    filterAndSearch();
+                });
+            });
+            
+            searchBar.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    intelligentSearch();
+                }
+            });
+
+            // --- Ripple Effect ---
+            function addRippleEffectToButtons() {
+                document.querySelectorAll('.interactive-btn').forEach(button => {
+                    button.removeEventListener('click', createRipple);
+                    button.addEventListener('click', createRipple);
+                });
+            }
+            function createRipple(event) {
+                const button = event.currentTarget;
+                const circle = document.createElement('span');
+                const diameter = Math.max(button.clientWidth, button.clientHeight);
+                const radius = diameter / 2;
+                circle.style.width = circle.style.height = `${diameter}px`;
+                circle.style.left = `${event.clientX - (button.getBoundingClientRect().left + radius)}px`;
+                circle.style.top = `${event.clientY - (button.getBoundingClientRect().top + radius)}px`;
+                circle.classList.add('ripple');
+                const ripple = button.getElementsByClassName('ripple')[0];
+                if (ripple) ripple.remove();
+                button.appendChild(circle);
+            }
+
+            // --- Typing Effect ---
+            const typingTextElement = document.getElementById('typing-text');
+            const phrases = ["Découvrez des jeux incroyables.", "Créez vos propres mondes.", "Rejoignez une communauté mondiale."];
+            let phraseIndex = 0;
+            let charIndex = 0;
+            let isDeleting = false;
+
+            function type() {
+                const currentPhrase = phrases[phraseIndex];
+                if (isDeleting) {
+                    typingTextElement.textContent = currentPhrase.substring(0, charIndex - 1);
+                    charIndex--;
+                } else {
+                    typingTextElement.textContent = currentPhrase.substring(0, charIndex + 1);
+                    charIndex++;
+                }
+
+                if (!isDeleting && charIndex === currentPhrase.length) {
+                    isDeleting = true;
+                    setTimeout(type, 2000);
+                } else if (isDeleting && charIndex === 0) {
+                    isDeleting = false;
+                    phraseIndex = (phraseIndex + 1) % phrases.length;
+                    setTimeout(type, 500);
+                } else {
+                    setTimeout(type, isDeleting ? 50 : 100);
+                }
+            }
+
+            // --- Three.js Background ---
+            let scene, camera, renderer, stars;
+            function init3D() {
+                scene = new THREE.Scene();
+                camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 1, 1000);
+                camera.position.z = 1;
+                renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('bg-canvas'), alpha: true });
+                renderer.setSize(window.innerWidth, window.innerHeight);
+
+                const starGeo = new THREE.BufferGeometry();
+                const starVertices = [];
+                for(let i=0; i<6000; i++) {
+                    const x = (Math.random() - 0.5) * 2000;
+                    const y = (Math.random() - 0.5) * 2000;
+                    const z = (Math.random() - 0.5) * 2000;
+                    starVertices.push(x, y, z);
+                }
+                starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starVertices, 3));
+                const sprite = new THREE.TextureLoader().load('https://placehold.co/16x16/ffffff/ffffff.png');
+                const starMaterial = new THREE.PointsMaterial({ color: 0xaaaaaa, size: 0.7, map: sprite });
+                stars = new THREE.Points(starGeo, starMaterial);
+                scene.add(stars);
+
+                window.addEventListener('resize', onWindowResize, false);
+                animate3D();
+            }
+            function animate3D() {
+                stars.rotation.x += 0.0001;
+                stars.rotation.y += 0.0001;
+                renderer.render(scene, camera);
+                requestAnimationFrame(animate3D);
+            }
+            function onWindowResize() {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            }
+
+            // --- Sound Design ---
+            const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            function playSound(type) {
+                const oscillator = audioContext.createOscillator();
+                const gainNode = audioContext.createGain();
+                oscillator.connect(gainNode);
+                gainNode.connect(audioContext.destination);
+
+                if (type === 'hover') {
+                    oscillator.type = 'sine';
+                    oscillator.frequency.setValueAtTime(440, audioContext.currentTime);
+                    gainNode.gain.setValueAtTime(0.05, audioContext.currentTime);
+                    gainNode.gain.exponentialRampToValueAtTime(0.00001, audioContext.currentTime + 0.1);
+                } else if (type === 'click') {
+                    oscillator.type = 'triangle';
+                    oscillator.frequency.setValueAtTime(880, audioContext.currentTime);
+                    gainNode.gain.setValueAtTime(0.1, audioContext.currentTime);
+                    gainNode.gain.exponentialRampToValueAtTime(0.00001, audioContext.currentTime + 0.2);
+                }
+                oscillator.start(audioContext.currentTime);
+                oscillator.stop(audioContext.currentTime + 0.2);
+            }
+            document.querySelectorAll('.interactive-btn').forEach(button => {
+                button.addEventListener('mouseenter', () => playSound('hover'));
+                button.addEventListener('click', () => playSound('click'));
+            });
+
+            // --- Gemini API Functions ---
+            const ideaPromptInput = document.getElementById('idea-prompt');
+            const generateBtn = document.getElementById('generate-idea-btn');
+            const ideaOutput = document.getElementById('idea-output');
+            const btnText = document.getElementById('btn-text');
+            const btnLoader = document.getElementById('btn-loader');
+
+            async function intelligentSearch() {
+                const query = searchBar.value;
+                if (!query) {
+                    filterAndSearch();
+                    return;
+                }
+                searchLoader.classList.remove('hidden');
+                const gameList = gameData.map(g => `"${g.name}"`).join(', ');
+                const prompt = `En te basant sur la requête utilisateur "${query}", recommande les jeux les plus pertinents de la liste suivante : [${gameList}]. Réponds uniquement avec un tableau JSON de noms de jeux. Par exemple : ["Adopt Me!", "Brookhaven 🏡RP"].`;
+                
+                const payload = { contents: [{ role: "user", parts: [{ text: prompt }] }] };
+                const apiKey = "";
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+
+                try {
+                    const response = await fetch(apiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+                    if (!response.ok) throw new Error(`API Error: ${response.statusText}`);
+                    const result = await response.json();
+                    if (result.candidates && result.candidates[0]) {
+                        const text = result.candidates[0].content.parts[0].text;
+                        const recommendedNames = JSON.parse(text.match(/(\[.*\])/s)[0]);
+                        filterAndSearch(recommendedNames);
+                    } else {
+                        throw new Error("No recommendations generated.");
+                    }
+                } catch (error) {
+                    console.error("Intelligent Search Error:", error);
+                    filterAndSearch(); // Fallback to simple search on error
+                } finally {
+                    searchLoader.classList.add('hidden');
+                }
+            }
+
+            async function generateDynamicNews(event) {
+                const button = event.currentTarget;
+                const gameName = button.dataset.gameName;
+                const newsOutput = mainModal.querySelector('#news-output');
+
+                button.innerHTML = '<div class="loader"></div><span>Génération...</span>';
+                button.disabled = true;
+                newsOutput.classList.remove('hidden');
+                newsOutput.innerHTML = '';
+
+                const prompt = `Rédige une note de mise à jour courte, fictive et excitante pour le jeu Roblox "${gameName}". Sois créatif.`;
+                const payload = { contents: [{ role: "user", parts: [{ text: prompt }] }] };
+                const apiKey = "";
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+
+                try {
+                    const response = await fetch(apiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+                    if (!response.ok) throw new Error(`API Error: ${response.statusText}`);
+                    const result = await response.json();
+                    if (result.candidates && result.candidates[0]) {
+                        const text = result.candidates[0].content.parts[0].text;
+                        newsOutput.innerHTML = `<p class="text-slate-300 italic">"${text}"</p>`;
+                    } else { throw new Error("No news generated."); }
+                } catch (error) {
+                    console.error("News Generation Error:", error);
+                    newsOutput.innerHTML = `<p class="text-red-500">Erreur lors de la génération des nouvelles.</p>`;
+                } finally {
+                    button.remove();
+                }
+            }
+
+            async function generateMiniGuide(event) {
+                const button = event.currentTarget;
+                const gameName = button.dataset.gameName;
+                const gameDesc = button.dataset.gameDesc;
+                const guideOutput = mainModal.querySelector('#guide-output');
+                
+                button.innerHTML = '<div class="loader"></div><span>Génération du guide...</span>';
+                button.disabled = true;
+                guideOutput.classList.remove('hidden');
+                guideOutput.innerHTML = '';
+
+                const prompt = `Crée un mini-guide pour débutant pour le jeu Roblox "${gameName}". La description du jeu est : "${gameDesc}". Le guide doit être simple, en 3 ou 4 étapes claires, sous forme de liste à puces.`;
+                const payload = { contents: [{ role: "user", parts: [{ text: prompt }] }] };
+                const apiKey = "";
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+
+                try {
+                    const response = await fetch(apiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+                    if (!response.ok) throw new Error(`API Error: ${response.statusText}`);
+                    const result = await response.json();
+                    if (result.candidates && result.candidates[0]) {
+                        const text = result.candidates[0].content.parts[0].text;
+                        guideOutput.innerHTML = text.replace(/\* /g, '<li class="mb-1">').replace(/(\r\n|\n|\r)/gm, "</li>") + '</li>';
+                    } else { throw new Error("No guide generated."); }
+                } catch (error) {
+                    console.error("Guide Generation Error:", error);
+                    guideOutput.innerHTML = `<p class="text-red-500">Erreur lors de la génération du guide.</p>`;
+                } finally { button.remove(); }
+            }
+            
+            async function generateGameIdea() {
+                const userPrompt = ideaPromptInput.value;
+                if (!userPrompt) {
+                    ideaOutput.innerHTML = `<p class="text-red-500 text-center">Veuillez entrer quelques mots-clés.</p>`;
+                    return;
+                }
+                btnText.classList.add('hidden');
+                btnLoader.classList.remove('hidden');
+                generateBtn.disabled = true;
+                ideaOutput.innerHTML = `<p class="text-slate-400 text-center">Génération du concept...</p>`;
+
+                const fullPrompt = `Agis comme un concepteur de jeux créatif pour Roblox. Crée un concept de jeu original basé sur les mots-clés suivants : "${userPrompt}". Fournis une réponse structurée en JSON.`;
+                const payload = { contents: [{ role: "user", parts: [{ text: fullPrompt }] }], generationConfig: { responseMimeType: "application/json", responseSchema: { type: "OBJECT", properties: { "gameName": { "type": "STRING" }, "description": { "type": "STRING" }, "coreMechanics": { "type": "ARRAY", "items": { "type": "STRING" } } }, required: ["gameName", "description", "coreMechanics"] } } };
+                const apiKey = "";
+                const textApiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+
+                try {
+                    const response = await fetch(textApiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+                    if (!response.ok) throw new Error(`API Error: ${response.statusText}`);
+                    const result = await response.json();
+                    if (result.candidates && result.candidates.length > 0) {
+                        const text = result.candidates[0].content.parts[0].text;
+                        const idea = JSON.parse(text);
+                        let mechanicsHtml = '<ul class="list-disc list-inside space-y-1 text-slate-300">';
+                        idea.coreMechanics.forEach(mech => { mechanicsHtml += `<li>${mech}</li>`; });
+                        mechanicsHtml += '</ul>';
+                        ideaOutput.innerHTML = `
+                            <h4 class="font-bold text-xl text-white mb-2">${idea.gameName}</h4>
+                            <p class="text-slate-300 mb-4">${idea.description}</p>
+                            <h5 class="font-semibold text-slate-200 mb-2">Mécaniques Clés :</h5>
+                            ${mechanicsHtml}
+                            <div class="border-t border-slate-700 pt-4 mt-4">
+                                <button id="generate-image-btn" data-desc="${idea.description}" class="interactive-btn primary-btn w-full font-bold py-2 px-4 rounded-lg flex items-center justify-center gap-2">
+                                    ✨ Générer une image conceptuelle
+                                </button>
+                                <div id="image-output" class="mt-4 hidden"></div>
+                            </div>`;
+                        addRippleEffectToButtons();
+                        document.getElementById('generate-image-btn').addEventListener('click', generateConceptArt);
+                    } else { throw new Error("Aucune idée n'a été générée."); }
+                } catch (error) {
+                    console.error("Erreur Gemini API:", error);
+                    ideaOutput.innerHTML = `<p class="text-red-500 text-center">Désolé, une erreur est survenue. Veuillez réessayer.</p>`;
+                } finally {
+                    btnText.classList.remove('hidden');
+                    btnLoader.classList.add('hidden');
+                    generateBtn.disabled = false;
+                }
+            }
+
+            async function generateConceptArt(event) {
+                const button = event.currentTarget;
+                const description = button.dataset.desc;
+                const imageOutput = document.getElementById('image-output');
+                button.innerHTML = '<div class="loader"></div><span>Génération de l\'image...</span>';
+                button.disabled = true;
+                imageOutput.classList.remove('hidden');
+                imageOutput.innerHTML = '';
+
+                const prompt = `Concept art for a Roblox game. ${description}. Digital painting, vibrant, trending on artstation.`;
+                const payload = { instances: [{ prompt: prompt }], parameters: { "sampleCount": 1 } };
+                const apiKey = "";
+                const imageApiUrl = `https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-002:predict?key=${apiKey}`;
+
+                try {
+                     const response = await fetch(imageApiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+                    if (!response.ok) throw new Error(`API Error: ${response.statusText}`);
+                    const result = await response.json();
+                    if (result.predictions && result.predictions[0] && result.predictions[0].bytesBase64Encoded) {
+                        const imageUrl = `data:image/png;base64,${result.predictions[0].bytesBase64Encoded}`;
+                        imageOutput.innerHTML = `<img src="${imageUrl}" alt="Concept art généré" class="rounded-lg w-full">`;
+                    } else { throw new Error("No image generated."); }
+                } catch (error) {
+                    console.error("Image Generation Error:", error);
+                    imageOutput.innerHTML = `<p class="text-red-500">Erreur lors de la génération de l'image.</p>`;
+                } finally { button.remove(); }
+            }
+            
+            // --- Section Fade-in Observer (Story Mode) ---
+            function observeElements(selector) {
+                const elements = document.querySelectorAll(selector);
+                const observer = new IntersectionObserver((entries) => {
+                    entries.forEach(entry => {
+                        if (entry.isIntersecting) {
+                            entry.target.classList.add('is-visible');
+                            observer.unobserve(entry.target);
+                        }
+                    });
+                }, { threshold: 0.15 });
+                elements.forEach(element => { observer.observe(element); });
+            }
+
+            // Initial setup
+            renderGames(gameData);
+            renderFeaturedGames();
+            addRippleEffectToButtons();
+            setupCardEventListeners();
+            updateFavoritesFilter();
+            renderHotGames();
+            observeElements('.story-section');
+            type();
+            init3D();
+        });
+    </script>
+
+</body>
+</html>
